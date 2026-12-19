@@ -2,6 +2,10 @@
 
 纯静态网页版神经进化赛车训练场，适配 iPad Safari 横竖屏。无外部 CDN、无账号、无后端；大脑、赛道和实验设置保存在当前浏览器的 `localStorage`。
 
+在线版：https://xieyuke2026-cpu.github.io/neuroevolution-racing-lab/
+
+GitHub Pages 使用 `gh-pages` 分支根目录发布；更新时需把同一批静态文件同步到 `main` 与 `gh-pages`。
+
 ## 功能
 
 - Canvas 2D 俯视角赛车物理：油门、刹车、转向、手刹漂移与轨迹
