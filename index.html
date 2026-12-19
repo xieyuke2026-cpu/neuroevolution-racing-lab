@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="在浏览器里训练神经网络赛车：传感器、遗传进化、漂移奖励、赛道编辑与冠军大脑检查。">
+  <title>神经进化赛车实验室</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div>
+        <h1>神经进化赛车实验室</h1>
+        <p>NEUROEVOLUTION RACING LAB · <span id="versionLabel">v1.0.0</span></p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <label class="compact-field">赛道
+        <select id="trackSelect" aria-label="选择赛道"></select>
+      </label>
+      <label class="compact-field">预设
+        <select id="presetSelect" aria-label="选择适应度预设">
+          <option value="balanced">均衡竞速</option>
+          <option value="drift">漂移训练</option>
+          <option value="speed">极速圈速</option>
+          <option value="steady">稳健完赛</option>
+        </select>
+      </label>
+      <button id="demoBrainBtn" class="button secondary" type="button">载入演示脑</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-card" aria-label="赛车模拟">
+      <div class="stage-toolbar">
+        <div class="transport" role="group" aria-label="训练控制">
+          <button id="startPauseBtn" class="button primary" type="button">开始训练</button>
+          <button id="stepGenBtn" class="button" type="button">单步一代</button>
+          <button id="restartBtn" class="button" type="button">重新进化</button>
+          <button id="manualBtn" class="button" type="button" aria-pressed="false">手动驾驶</button>
+        </div>
+        <div class="stage-options">
+          <label>速度
+            <select id="simSpeedSelect" aria-label="模拟速度">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="2">2×</option>
+              <option value="4">4×</option>
+              <option value="8">8×</option>
+            </select>
+          </label>
+          <label>相机
+            <select id="cameraSelect" aria-label="相机模式">
+              <option value="fit" selected>全景</option>
+              <option value="follow">跟随冠军</option>
+            </select>
+          </label>
+          <label class="check"><input id="showSensors" type="checkbox" checked> 传感器</label>
+          <label class="check"><input id="showTrails" type="checkbox" checked> 漂移轨迹</label>
+        </div>
+      </div>
+
+      <div id="canvasWrap" class="canvas-wrap">
+        <canvas id="simCanvas" aria-label="神经网络赛车模拟画布"></canvas>
+        <div id="stageHint" class="stage-hint">默认种群会从随机大脑开始。点“开始训练”，观察冠军如何一代代变快。</div>
+        <div id="manualControls" class="manual-controls" hidden aria-label="手动驾驶触控按钮">
+          <div class="manual-left">
+            <button type="button" data-manual="left" aria-label="左转">←</button>
+            <button type="button" data-manual="right" aria-label="右转">→</button>
+          </div>
+          <div class="manual-right">
+            <button type="button" data-manual="brake" aria-label="刹车或倒车">刹车</button>
+            <button type="button" data-manual="handbrake" aria-label="手刹">手刹</button>
+            <button type="button" data-manual="gas" aria-label="油门">油门</button>
+          </div>
+        </div>
+        <div id="editorBar" class="editor-bar" hidden>
+          <strong>赛道编辑</strong>
+          <span>拖动控制点；双击赛道加点；选中后可删除。</span>
+          <button id="editorAddBtn" class="button small" type="button">加点</button>
+          <button id="editorDeleteBtn" class="button small" type="button">删点</button>
+          <button id="editorApplyBtn" class="button small primary" type="button">应用</button>
+          <button id="editorCancelBtn" class="button small" type="button">取消</button>
+        </div>
+      </div>
+
+      <div class="telemetry" aria-label="训练遥测">
+        <div><span>代数</span><strong id="statGeneration">1</strong></div>
+        <div><span>存活</span><strong id="statAlive">0 / 0</strong></div>
+        <div><span>本代最佳</span><strong id="statBest">0 m</strong></div>
+        <div><span>历史最佳</span><strong id="statHistoryBest">0 m</strong></div>
+        <div><span>冠军速度</span><strong id="statSpeed">0 km/h</strong></div>
+        <div><span>最佳圈速</span><strong id="statLap">—</strong></div>
+        <div><span>平均适应度</span><strong id="statMeanFitness">0</strong></div>
+        <div><span>状态</span><strong id="statStatus">待命</strong></div>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="实验室控制面板">
+      <nav class="tabs" role="tablist" aria-label="控制面板标签">
+        <button type="button" role="tab" aria-selected="true" data-tab="train">训练</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="brain">冠军</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="track">赛道</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="save">存档</button>
+      </nav>
+
+      <section class="tab-page active" data-page="train">
+        <div class="section-title"><h2>进化参数</h2><span>改架构会询问迁移或重置</span></div>
+        <div id="evolutionControls" class="controls"></div>
+
+        <div class="section-title"><h2>感知与网络</h2><span>输入 → 隐藏层 → 转向 / 油门 / 手刹</span></div>
+        <div id="networkControls" class="controls"></div>
+        <label class="switch-row">
+          <span><strong>检查点方向感知</strong><small>额外输入目标方向的 sin / cos；关掉更像纯传感器驾驶。</small></span>
+          <input id="checkpointSense" type="checkbox">
+        </label>
+
+        <div class="section-title"><h2>适应度权重</h2><span id="presetNote">均衡竞速</span></div>
+        <div id="fitnessControls" class="controls"></div>
+        <p class="note">适应度不是只看活多久：前进距离是主分，原地打转、逆行和卡住都会扣分。漂移预设会奖励有速度的受控横滑。</p>
+      </section>
+
+      <section class="tab-page" data-page="brain">
+        <div class="section-title"><h2>冠军检查器</h2><span id="championMeta">暂无冠军</span></div>
+        <canvas id="networkCanvas" class="network-canvas" aria-label="冠军神经网络激活图"></canvas>
+        <div class="readout-grid">
+          <div><span>转向输出</span><strong id="outSteer">0.00</strong></div>
+          <div><span>油门 / 刹车</span><strong id="outThrottle">0.00</strong></div>
+          <div><span>手刹</span><strong id="outHandbrake">0.00</strong></div>
+          <div><span>横滑角</span><strong id="outSlip">0°</strong></div>
+        </div>
+        <h3>传感器读数</h3>
+        <div id="sensorReadout" class="sensor-readout"></div>
+        <h3>适应度分解</h3>
+        <div id="fitnessBreakdown" class="breakdown"></div>
+        <h3>进化曲线</h3>
+        <canvas id="historyCanvas" class="history-canvas" aria-label="历代最佳与平均适应度曲线"></canvas>
+        <p class="note">蓝线是每代最佳适应度，灰线是平均适应度。曲线突然跳高，通常是某个大脑先学会了过弯。</p>
+      </section>
+
+      <section class="tab-page" data-page="track">
+        <div class="section-title"><h2>赛道</h2><span id="trackMeta"></span></div>
+        <div id="trackList" class="track-list"></div>
+        <div class="controls">
+          <label class="control">
+            <span>赛道宽度 <output id="trackWidthOut"></output></span>
+            <input id="trackWidth" type="range" min="64" max="150" step="2">
+          </label>
+          <label class="control">
+            <span>路面抓地 <output id="trackGripOut"></output></span>
+            <input id="trackGrip" type="range" min="0.25" max="1.25" step="0.01">
+          </label>
+        </div>
+        <div class="button-row">
+          <button id="editTrackBtn" class="button" type="button">编辑控制点</button>
+          <button id="validateTrackBtn" class="button" type="button">校验赛道</button>
+        </div>
+        <label class="field">赛道名称
+          <input id="trackName" type="text" maxlength="40" placeholder="例如：我的漂移场">
+        </label>
+        <div class="button-row">
+          <button id="saveTrackBtn" class="button primary" type="button">保存赛道</button>
+          <button id="exportTrackBtn" class="button" type="button">导出 JSON</button>
+        </div>
+        <p id="trackMessage" class="message" role="status"></p>
+        <p class="note">编辑时拖动蓝色控制点。赛道必须闭合、不自交，弯道不能尖到车辆无法通过；校验失败不会应用。</p>
+      </section>
+
+      <section class="tab-page" data-page="save">
+        <div class="section-title"><h2>大脑与实验存档</h2><span>保存在本机浏览器</span></div>
+        <label class="field">存档名称
+          <input id="saveName" type="text" maxlength="40" placeholder="例如：Sara 3 漂移脑">
+        </label>
+        <div class="button-row">
+          <button id="saveBrainBtn" class="button primary" type="button">保存冠军大脑</button>
+          <button id="saveExperimentBtn" class="button" type="button">保存实验设置</button>
+        </div>
+        <h3>已保存大脑</h3>
+        <div id="brainList" class="save-list"></div>
+        <h3>已保存实验</h3>
+        <div id="experimentList" class="save-list"></div>
+
+        <div class="section-title"><h2>导入 / 导出</h2><span>JSON 会先校验</span></div>
+        <label class="field">JSON 内容
+          <textarea id="jsonBox" rows="7" spellcheck="false" placeholder="把大脑、赛道或实验 JSON 粘贴到这里"></textarea>
+        </label>
+        <div class="button-row wrap">
+          <button id="exportBrainBtn" class="button" type="button">导出冠军</button>
+          <button id="importJsonBtn" class="button primary" type="button">导入 JSON</button>
+          <label class="button file-button">选择文件<input id="importFile" type="file" accept="application/json,.json"></label>
+          <button id="downloadJsonBtn" class="button" type="button">下载文本框 JSON</button>
+        </div>
+        <p id="saveMessage" class="message" role="status"></p>
+        <p class="note">演示脑是手工权重，只用来确认赛道和物理能跑通；它不算进化成果，载入后会明确标注并作为种群种子。</p>
+      </section>
+    </aside>
+  </main>
+
+  <footer>
+    <span>纯静态网页 · 无账号 · 存档只留在当前浏览器</span>
+    <span>键盘：空格开始/暂停，M 手动驾驶，方向键/WASD 驾驶，Shift 手刹</span>
+  </footer>
+
+  <dialog id="architectureDialog">
+    <form method="dialog">
+      <h2>网络架构已改变</h2>
+      <p>旧大脑的权重形状和新网络不一致。你可以尽量迁移相同位置的权重，或从随机大脑重新进化。</p>
+      <div class="button-row end">
+        <button id="architectureResetBtn" class="button" value="reset">重置进化</button>
+        <button id="architectureMigrateBtn" class="button primary" value="migrate">迁移权重</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
